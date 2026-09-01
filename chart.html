@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Humidity Graph - DEMO</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-[#0a1120] min-h-screen text-white font-sans p-4">
+
+<div class="w-full max-w-5xl mx-auto">
+
+  <!-- 5 DAY TOP CARDS -->
+  <div id="dailyCards" class="grid grid-cols-3 md:grid-cols-6 gap-3 mb-6"></div>
+
+  <!-- HUMIDITY GRAPH CARD -->
+  <div class="bg-[#131e36] rounded-2xl p-5 shadow-2xl">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-lg font-semibold">Humidity - DEMO DATA</h2>
+      <div class="flex items-center gap-2">
+        <span class="text-sm text-white/70">Dew point</span>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="dewToggle" class="sr-only peer" checked>
+          <div class="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:bg-blue-500
+                      after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white
+                      after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+        </label>
+      </div>
+    </div>
+
+    <div class="relative h-72"><canvas id="humidityChart"></canvas></div>
+
+    <div class="flex gap-4 mt-4 text-sm">
+      <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-full bg-cyan-400"></div> Humidity</div>
+      <div id="dewLegend" class="flex items-center gap-2"><div class="w-4 h-1 bg-cyan-300"></div> Dew point</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// DEMO DATA - Looks exactly like real API
+const demoData = {
+  list: Array.from({length: 40}, (_, i) => ({
+    dt: Date.now()/1000 + i*3*3600,
+    main: {
+      temp: 28 + Math.sin(i/3)*4,
+      humidity: 70 + Math.sin(i/2)*20,
+    }
+  }))
+};
+
+let humidityChart;
+
+function buildDailyCards() {
+  const container = document.getElementById('dailyCards');
+  const days = ["Yesterday", "Today", "Thu", "Fri", "Sat", "Sun"];
+  days.forEach((d, i) => {
+    container.innerHTML += `
+      <div class="bg-[#131e36] p-3 rounded-xl text-center">
+        <div class="flex justify-between text-xs text-white/60 mb-2"><span>${18+i}</span><span>${d}</span></div>
+        <p class="text-2xl font-bold">${95-i}%</p>
+        <p class="text-sm text-white/70">${75-i}%</p>
+        <div class="w-2 h-12 bg-cyan-400 rounded-full mx-auto mt-2"></div>
+      </div>
+    `;
+  });
+}
+
+function buildChart(showDew) {
+  const ctx = document.getElementById('humidityChart').getContext('2d');
+  const labels = ["1 PM", "Now", "5 PM", "7 PM", "9 PM", "11 PM", "1 AM", "3 AM", "5 AM", "7 AM", "9 AM", "11 AM"];
+  const humidityData = [72,73,75,78,82,85,88,90,92,89,85,80];
+  const dewData = [24,24.5,25,25.5,26,26.2,26.5,26.8,27,26.5,26,25.5];
+
+  const datasets = [{
+    label: 'Humidity',
+    data: humidityData,
+    borderColor: '#22d3ee',
+    backgroundColor: 'rgba(34, 211, 238, 0.3)',
+    fill: true, tension: 0.4, pointRadius: 0
+  }];
+
+  if(showDew) {
+    datasets.push({
+      label: 'Dew point',
+      data: dewData,
+      borderColor: '#67e8f9',
+      borderDash: [5,5],
+      fill: false, tension: 0.4, pointRadius: 0
+    });
+  }
+
+  if(humidityChart) humidityChart.destroy();
+  humidityChart = new Chart(ctx, { type: 'line', data: { labels, datasets },
+    options: { responsive: true, maintainAspectRatio: false,
+      scales: { y: { min: 0, max: 100, ticks: { color: '#94a3b8' }}, x: { ticks: { color: '#94a3b8' }}}
+    }
+  });
+}
+
+buildDailyCards();
+buildChart(true);
+document.getElementById('dewToggle').addEventListener('change', (e) => buildChart(e.target.checked));
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weather Pro Max</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  @keyframes gradient {
+    0% {background-position: 0% 50%;}
+    50% {background-position: 100% 50%;}
+    100% {background-position: 0% 50%;}
+  }
+.light {
+    --bg1: #38bdf8; --bg2: #818cf8; --bg3: #f472b6;
+    --card: rgba(255,255,255,0.25); --text: #0f172a; --muted: #475569; --border: rgba(255,255,255,0.3);
+  }
+.dark {
+    --bg1: #0f172a; --bg2: #1e293b; --bg3: #312e81;
+    --card: rgba(255,255,255,0.08); --text: #ffffff; --muted: rgba(255,255,255,0.6); --border: rgba(255,255,255,0.1);
+  }
+body {
+    background: linear-gradient(-45deg, var(--bg1), var(--bg2), var(--bg3));
+    background-size: 400% 400%;
+    animation: gradient 15s ease infinite;
+    color: var(--text);
+  }
+.glass {
+    background: var(--card);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+  }
+.glow { animation: glow 2s ease-in-out infinite alternate; }
+  @keyframes glow {
+    from { box-shadow: 0 0 10px rgba(34,211,238,0.5); }
+    to { box-shadow: 0 0 30px rgba(34,211,238,0.8); }
+  }
+.float { animation: float 3s ease-in-out infinite; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+.tabBtn.active { background: rgba(34,211,238,0.3); border: 1px solid #22d3ee; }
+.mapBtn.active { background: rgba(34,211,238,0.4); border: 1px solid #22d3ee; }
+</style>
+</head>
+<body class="dark min-h-screen font-sans p-4 transition-all duration-500">
+
+<div class="w-full max-w-7xl mx-auto space-y-6">
+
+  <!-- HEADER WITH LIVE CLOCK -->
+  <div class="glass rounded-3xl p-6 shadow-2xl glow">
+    <div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-4">
+      <div>
+        <h1 class="text-3xl font-bold">🌤️ Weather Pro Max</h1>
+        <p id="liveTime" class="text-sm" style="color:var(--muted)"></p>
+      </div>
+      <button onclick="toggleTheme()" id="themeBtn"
+        class="px-5 py-3 rounded-2xl bg-gradient-to-r from-yellow-400 to-orange-400 text-black font-bold hover:scale-110 transition shadow-lg">
+        🌙 Dark
+      </button>
+    </div>
+
+    <div class="flex flex-col md:flex-row gap-2">
+      <select id="state" aria-label="Select a Nigerian state"
+        onchange="selectState()"
+        class="w-full md:w-64 p-4 rounded-2xl bg-slate-900/40 text-[var(--text)] outline-none focus:ring-2 focus:ring-cyan-400 text-lg">
+        <option value="">Select a Nigerian state</option>
+      </select>
+      <input id="city" type="text" value="Ilorin" placeholder="Search any city..."
+        onkeypress="if(event.key==='Enter') getWeather()"
+        class="w-full p-4 rounded-2xl bg-white/10 text-[var(--text)] placeholder-[var(--muted)] outline-none focus:ring-2 focus:ring-cyan-400 text-lg">
+      <button onclick="getWeather()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-[#DDEB00] to-[#22d3ee] text-black font-bold hover:scale-105 transition shadow-lg">
+        Search
+      </button>
+    </div>
+  </div>
+
+  <!-- STATS BAR -->
+  <div id="statsBar" class="grid grid-cols-2 md:grid-cols-4 gap-4 hidden">
+    <div class="glass rounded-2xl p-4 text-center hover:scale-105 transition">
+      <p class="text-sm" style="color:var(--muted)">Air Quality</p>
+      <p class="text-2xl font-bold text-green-400">Good</p>
+    </div>
+    <div class="glass rounded-2xl p-4 text-center hover:scale-105 transition">
+      <p class="text-sm" style="color:var(--muted)">UV Index</p>
+      <p class="text-2xl font-bold text-yellow-400">Moderate</p>
+    </div>
+    <div class="glass rounded-2xl p-4 text-center hover:scale-105 transition">
+      <p class="text-sm" style="color:var(--muted)">Sunrise</p>
+      <p id="sunrise" class="text-2xl font-bold">--:--</p>
+    </div>
+    <div class="glass rounded-2xl p-4 text-center hover:scale-105 transition">
+      <p class="text-sm" style="color:var(--muted)">Sunset</p>
+      <p id="sunset" class="text-2xl font-bold">--:--</p>
+    </div>
+  </div>
+
+  <!-- TAB BUTTONS -->
+  <div class="grid grid-cols-3 md:grid-cols-6 gap-3">
+    <button onclick="showTab('overview', event)" class="tabBtn active glass py-4 rounded-2xl font-bold text-lg hover:scale-105 transition">☁️ Weather</button>
+    <button onclick="showTab('temp', event)" class="tabBtn glass py-4 rounded-2xl font-bold text-lg hover:scale-105 transition">🌡️ Temp</button>
+    <button onclick="showTab('humidity', event)" class="tabBtn glass py-4 rounded-2xl font-bold text-lg hover:scale-105 transition">💧 Humidity</button>
+    <button onclick="showTab('wind', event)" class="tabBtn glass py-4 rounded-2xl font-bold text-lg hover:scale-105 transition">💨 Wind</button>
+    <button onclick="showTab('pressure', event)" class="tabBtn glass py-4 rounded-2xl font-bold text-lg hover:scale-105 transition">📊 Pressure</button>
+    <button onclick="showTab('map', event)" class="tabBtn glass py-4 rounded-2xl font-bold text-lg hover:scale-105 transition">🗺️ Map</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <div id="overview" class="tabContent space-y-6">
+    <div class="glass rounded-3xl p-8 shadow-2xl">
+      <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="flex items-center gap-6">
+          <div id="weatherIcon" class="text-9xl float">☁️</div>
+          <div>
+            <h1 id="mainTemp" class="text-8xl font-thin">--°</h1>
+            <p id="desc" class="text-3xl font-semibold capitalize">Loading...</p>
+            <p id="feels" class="text-lg" style="color:var(--muted)">Feels like --°</p>
+            <p id="cityName" class="text-xl mt-2" style="color:var(--muted)">📍 Ilorin, NG</p>
+          </div>
+        </div>
+        <div class="text-center">
+          <p class="text-6xl" id="bigEmoji">🌤️</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
+        <div class="glass p-5 rounded-2xl text-center hover:scale-105 transition"><p class="text-sm" style="color:var(--muted)">💧 Humidity</p><p id="humidOv" class="text-3xl font-bold">--%</p></div>
+        <div class="glass p-5 rounded-2xl text-center hover:scale-105 transition"><p class="text-sm" style="color:var(--muted)">💨 Wind</p><p id="windOv" class="text-3xl font-bold">--</p></div>
+        <div class="glass p-5 rounded-2xl text-center hover:scale-105 transition"><p class="text-sm" style="color:var(--muted)">📊 Pressure</p><p id="pressOv" class="text-3xl font-bold">--</p></div>
+        <div class="glass p-5 rounded-2xl text-center hover:scale-105 transition"><p class="text-sm" style="color:var(--muted)">👁️ Visibility</p><p id="visOv" class="text-3xl font-bold">--</p></div>
+      </div>
+    </div>
+
+    <h3 class="text-2xl font-bold">📅 7 Day Forecast</h3>
+    <div id="forecast" class="grid grid-cols-2 md:grid-cols-7 gap-4"></div>
+  </div>
+
+  <!-- TEMP TAB -->
+  <div id="temp" class="tabContent hidden">
+    <div class="glass rounded-3xl p-8 shadow-2xl">
+      <h3 class="text-2xl font-bold mb-6">🌡️ Temperature Trend - 24 Hours</h3>
+      <div class="relative h-80"><canvas id="tempTrendChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- HUMIDITY TAB -->
+  <div id="humidity" class="tabContent hidden">
+    <div class="glass rounded-3xl p-8 shadow-2xl">
+      <h2 class="text-2xl font-bold mb-6">💧 Humidity Analysis</h2>
+      <div class="flex items-center justify-between mb-6">
+        <div id="humidityBars" class="flex items-end gap-3 h-32"></div>
+        <div class="text-right">
+          <p id="humidityValue" class="text-7xl font-bold">--<span class="text-3xl">%</span></p>
+          <p class="text-lg" style="color:var(--muted)">Relative Humidity</p>
+          <p id="dewValue" class="text-4xl font-bold mt-3">--<span class="text-2xl">°</span></p>
+          <p class="text-lg" style="color:var(--muted)">Dew point</p>
+        </div>
+      </div>
+      <div class="relative h-80"><canvas id="humidityChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- WIND TAB -->
+  <div id="wind" class="tabContent hidden">
+    <div class="glass rounded-3xl p-8 shadow-2xl">
+      <h2 class="text-2xl font-bold mb-6">💨 Wind Details</h2>
+      <div class="relative h-80 mb-6"><canvas id="windChart"></canvas></div>
+      <div class="grid grid-cols-3 gap-4">
+        <div class="glass p-5 rounded-2xl text-center"><p class="text-sm" style="color:var(--muted)">Speed</p><p id="windSpeed" class="text-3xl font-bold">--</p></div>
+        <div class="glass p-5 rounded-2xl text-center"><p class="text-sm" style="color:var(--muted)">Gusts</p><p id="gust" class="text-3xl font-bold">--</p></div>
+        <div class="glass p-5 rounded-2xl text-center"><p class="text-sm" style="color:var(--muted)">Direction</p><p id="direction" class="text-3xl font-bold">--</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRESSURE TAB -->
+  <div id="pressure" class="tabContent hidden">
+    <div class="glass rounded-3xl p-8 shadow-2xl">
+      <h2 class="text-2xl font-bold mb-6">📊 Pressure Trend</h2>
+      <div class="relative h-80 mb-6"><canvas id="pressureChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- MAP TAB - REAL MAP HERE -->
+  <div id="map" class="tabContent hidden">
+    <div class="glass rounded-3xl p-6 shadow-2xl">
+      <h2 class="text-2xl font-bold mb-4">🗺️ Live Weather Map</h2>
+      <div class="flex flex-wrap gap-2 mb-4">
+        <button onclick="setMapLayer('temp_new', event)" class="mapBtn active px-4 py-2 rounded-xl glass text-sm font-semibold">🌡️ Temperature</button>
+        <button onclick="setMapLayer('precipitation_new', event)" class="mapBtn px-4 py-2 rounded-xl glass text-sm font-semibold">🌧️ Rain</button>
+        <button onclick="setMapLayer('clouds_new', event)" class="mapBtn px-4 py-2 rounded-xl glass text-sm font-semibold">☁️ Clouds</button>
+        <button onclick="setMapLayer('wind_new', event)" class="mapBtn px-4 py-2 rounded-xl glass text-sm font-semibold">💨 Wind</button>
+      </div>
+      <div id="weatherMap" class="w-full h-96 rounded-2xl overflow-hidden border-white/10"></div>
+    </div>
+  </div>
+
+  <!-- ERROR -->
+  <div id="error" class="hidden glass bg-red-500/20 border-red-400 p-4 rounded-xl text-center">
+    <p>⚠️ City not found. Please check spelling.</p>
+  </div>
+
+</div>
+
+<script>
+const KEY = "a23fcbae71617e18cd507abaad7182e6";
+let humidityChart, windChart, pressureChart, tempChart;
+let lastForecastData = [];
+let mapLayer = 'temp_new';
+let currentLat = 8.4799; // Ilorin default
+let currentLon = 4.5418;
+
+const stateCapitals = {
+  Abia: 'Umuahia', Adamawa: 'Yola', 'Akwa Ibom': 'Uyo', Anambra: 'Awka', Bauchi: 'Bauchi',
+  Bayelsa: 'Yenagoa', Benue: 'Makurdi', Borno: 'Maiduguri', 'Cross River': 'Calabar', Delta: 'Asaba',
+  Ebonyi: 'Abakaliki', Edo: 'Benin City', Ekiti: 'Ado-Ekiti', Enugu: 'Enugu', Gombe: 'Gombe',
+  Imo: 'Owerri', Jigawa: 'Dutse', Kaduna: 'Kaduna', Kano: 'Kano', Katsina: 'Katsina', Kebbi: 'Birnin Kebbi',
+  Kogi: 'Lokoja', Kwara: 'Ilorin', Lagos: 'Ikeja', Nasarawa: 'Lafia', Niger: 'Minna', Ogun: 'Abeokuta',
+  Ondo: 'Akure', Osun: 'Osogbo', Oyo: 'Ibadan', Plateau: 'Jos', Rivers: 'Port Harcourt', Sokoto: 'Sokoto',
+  Taraba: 'Jalingo', Yobe: 'Damaturu', Zamfara: 'Gusau', 'Federal Capital Territory': 'Abuja'
+};
+
+function populateStates(){
+  const stateSelect = document.getElementById('state');
+  Object.keys(stateCapitals).sort().forEach(state => {
+    stateSelect.add(new Option(state, state));
+  });
+  stateSelect.value = 'Kwara';
+}
+
+function selectState(){
+  const state = document.getElementById('state').value;
+  if(!state) return;
+  document.getElementById('city').value = stateCapitals[state];
+  getWeather();
+}
+
+// LIVE CLOCK
+setInterval(() => {
+  document.getElementById('liveTime').innerText = new Date().toLocaleString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+}, 1000);
+
+// THEME TOGGLE
+function toggleTheme(){
+  document.body.classList.toggle('dark');
+  document.body.classList.toggle('light');
+  let btn = document.getElementById('themeBtn');
+  if(document.body.classList.contains('light')){
+    btn.innerHTML = "🌙 Dark";
+    localStorage.setItem('theme','light');
+  } else {
+    btn.innerHTML = "☀️ Light";
+    localStorage.setItem('theme','dark');
+  }
+  if(lastForecastData.length > 0) buildAllCharts(lastForecastData);
+}
+if(localStorage.getItem('theme') === 'light'){
+  document.body.classList.remove('dark');
+  document.body.classList.add('light');
+  document.getElementById('themeBtn').innerHTML = "🌙 Dark";
+}
+
+function showTab(tabName, event){
+  document.querySelectorAll('.tabContent').forEach(t => t.classList.add('hidden'));
+  document.querySelectorAll('.tabBtn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabName).classList.remove('hidden');
+  event.target.classList.add('active');
+
+  // Load map when map tab opens
+  if(tabName === 'map') loadMap();
+}
+
+function setMapLayer(layer, event){
+  mapLayer = layer;
+  document.querySelectorAll('.mapBtn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  loadMap();
+}
+
+function loadMap(){
+  const mapDiv = document.getElementById('weatherMap');
+  mapDiv.innerHTML = `
+    <iframe
+      src="https://openweathermap.org/weathermap?basemap=map&cities=true&layer=${mapLayer}&lat=${currentLat}&lon=${currentLon}&zoom=9"
+      class="w-full h-full border-0"
+      allowfullscreen>
+    </iframe>
+  `;
+}
+
+function getEmoji(desc){
+  desc = desc.toLowerCase();
+  if(desc.includes("clear")) return "☀️";
+  if(desc.includes("cloud")) return "☁️";
+  if(desc.includes("rain")) return "🌧️";
+  if(desc.includes("thunder")) return "⛈️";
+  if(desc.includes("snow")) return "❄️";
+  return "☁️";
+}
+
+function buildHumidityBars(h){
+  let bars = document.getElementById('humidityBars');
+  bars.innerHTML = '';
+  for(let i=0; i<7; i++){
+    let height = 30 + (h/100)*80 - i*8;
+    bars.innerHTML += `<div class="w-4 rounded-full bg-gradient-to-t from-cyan-400 to-blue-400" style="height:${height}px"></div>`;
+  }
+}
+
+function getChartColors(){
+  let isDark = document.body.classList.contains('dark');
+  return { text: isDark? '#fff' : '#0f172a', grid: isDark? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' }
+}
+
+function buildAllCharts(list){
+  lastForecastData = list;
+  const labels = list.map(i => new Date(i.dt*1000).toLocaleTimeString('en', {hour:'2-digit'}));
+  const temps = list.map(i => i.main.temp);
+  const winds = list.map(i => i.wind.speed);
+  const press = list.map(i => i.main.pressure);
+  const humids = list.map(i => i.main.humidity);
+  const colors = getChartColors();
+  const opts = {responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{ticks:{color:colors.text}}, y:{ticks:{color:colors.text}}}};
+
+  if(tempChart) tempChart.destroy();
+  tempChart = new Chart(document.getElementById('tempTrendChart'), {type:'line', data:{labels, datasets:[{data:temps, borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.3)', fill:true, tension:0.4, borderWidth:3}]}, options:opts});
+
+  if(humidityChart) humidityChart.destroy();
+  humidityChart = new Chart(document.getElementById('humidityChart'), {type:'line', data:{labels, datasets:[{data:humids, borderColor:'#22d3ee', backgroundColor:'rgba(34,211,238,0.3)', fill:true, tension:0.4, borderWidth:3}]}, options:{...opts, scales:{...opts.scales, y:{min:0,max:100}}}});
+
+  if(windChart) windChart.destroy();
+  windChart = new Chart(document.getElementById('windChart'), {type:'line', data:{labels, datasets:[{data:winds, borderColor:'#4ade80', backgroundColor:'rgba(74,222,128,0.3)', fill:true, tension:0.4, borderWidth:3}]}, options:opts});
+
+  if(pressureChart) pressureChart.destroy();
+  pressureChart = new Chart(document.getElementById('pressureChart'), {type:'line', data:{labels, datasets:[{data:press, borderColor:'#a78bfa', backgroundColor:'rgba(167,139,250,0.3)', fill:true, tension:0.4, borderWidth:3}]}, options:opts});
+}
+
+function build7DayForecast(list){
+  let forecastContainer = document.getElementById("forecast");
+  forecastContainer.innerHTML = "";
+  let days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  for(let i = 0; i < 7; i++){
+    let item = list[i*8] || list[list.length-1];
+    let dayDate = new Date(item.dt*1000);
+    let dayName = i === 0? "Today" : days[dayDate.getDay()];
+    let temp = Math.round(item.main.temp);
+    let humidity = item.main.humidity;
+    let weather = item.weather[0].description;
+    forecastContainer.innerHTML += `
+      <div class="glass p-5 rounded-2xl text-center hover:scale-110 hover:rotate-1 transition cursor-pointer">
+        <p class="text-sm font-bold" style="color:var(--muted)">${dayName}</p>
+        <div class="text-5xl my-3">${getEmoji(weather)}</div>
+        <p class="text-3xl font-bold">${temp}°</p>
+        <p class="text-sm" style="color:var(--muted)">${humidity}%</p>
+      </div>
+    `;
+  }
+}
+
+async function getWeather(){
+  let city = document.getElementById("city").value;
+  document.getElementById("error").classList.add('hidden');
+  try{
+    let res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${KEY}&units=metric`);
+    let data = await res.json();
+    if(data.cod!== 200) throw new Error(data.message);
+
+    let fore = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${KEY}&units=metric`);
+    let fData = await fore.json();
+
+    // SAVE COORDS FOR MAP
+    currentLat = data.coord.lat;
+    currentLon = data.coord.lon;
+    loadMap();
+
+    document.getElementById("statsBar").classList.remove('hidden');
+    document.getElementById("cityName").innerText = `📍 ${data.name}, ${data.sys.country}`;
+    document.getElementById("mainTemp").innerText = Math.round(data.main.temp) + "°";
+    document.getElementById("feels").innerText = "Feels like " + Math.round(data.main.feels_like) + "°";
+    document.getElementById("desc").innerText = data.weather[0].description;
+    document.getElementById("weatherIcon").innerText = getEmoji(data.weather[0].description);
+    document.getElementById("bigEmoji").innerText = getEmoji(data.weather[0].description);
+    document.getElementById("humidOv").innerText = data.main.humidity + "%";
+    document.getElementById("windOv").innerText = data.wind.speed + " m/s";
+    document.getElementById("pressOv").innerText = data.main.pressure + " hPa";
+    document.getElementById("visOv").innerText = (data.visibility/1000).toFixed(1) + " km";
+
+    let sunrise = new Date(data.sys.sunrise * 1000).toLocaleTimeString('en', {hour:'2-digit', minute:'2-digit'});
+    let sunset = new Date(data.sys.sunset * 1000).toLocaleTimeString('en', {hour:'2-digit', minute:'2-digit'});
+    document.getElementById("sunrise").innerText = sunrise;
+    document.getElementById("sunset").innerText = sunset;
+
+    let h = data.main.humidity;
+    let dew = Math.round(data.main.temp - ((100 - h)/5));
+    document.getElementById("humidityValue").innerHTML = h + "<span class='text-3xl'>%</span>";
+    document.getElementById("dewValue").innerHTML = dew + "<span class='text-2xl'>°</span>";
+    buildHumidityBars(h);
+
+    document.getElementById("windSpeed").innerText = data.wind.speed + " m/s";
+    document.getElementById("gust").innerText = (data.wind.gust || data.wind.speed) + " m/s";
+    let dirs = ["N","NE","E","SE","S","SW","W","NW"];
+    document.getElementById("direction").innerText = dirs[Math.round(data.wind.deg / 45) % 8];
+
+    build7DayForecast(fData.list);
+    buildAllCharts(fData.list.slice(0,8));
+
+  } catch(e){
+    document.getElementById("error").classList.remove('hidden');
+  }
+}
+
+populateStates();
+getWeather();
+</script>
+</body>
+</html>

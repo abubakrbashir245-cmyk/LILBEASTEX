@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSN Weather Card</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-b from-[#0d1b3a] to-[#1e3a6e] min-h-screen flex items-center justify-center p-4 text-white font-sans">
+
+<div class="w-full max-w-2xl bg-white/10 backdrop-blur-md rounded-2xl p-6 shadow-xl">
+
+  <!-- Header -->
+  <div class="flex justify-between items-center mb-4">
+    <div>
+      <h2 class="font-semibold text-lg">Current weather</h2>
+      <p id="time" class="text-sm text-white/70"></p>
+    </div>
+    <button class="flex items-center gap-2 bg-white/10 px-4 py-2 rounded-full text-sm hover:bg-white/20">
+      💬 Seeing different weather?
+    </button>
+  </div>
+
+  <!-- Main Weather -->
+  <div class="flex items-center gap-4 mb-3">
+    <img id="weatherIcon" src="" class="w-20 h-20" alt="weather icon">
+    <h1 id="temp" class="text-6xl font-light">--°C</h1>
+    <div>
+      <p id="description" class="text-2xl font-semibold capitalize">--</p>
+      <p class="text-white/80">Feels like <span id="feels">--°</span></p>
+    </div>
+  </div>
+
+  <!-- Summary -->
+  <p id="summary" class="text-white/90 mb-5">Loading weather...</p>
+
+  <!-- Stats Grid -->
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-center mb-6">
+    <div><p class="text-sm text-white/60">Wind ⓘ</p><p id="wind" class="font-semibold text-lg">-- km/h</p></div>
+    <div><p class="text-sm text-white/60">Humidity ⓘ</p><p id="humidity" class="font-semibold text-lg">--%</p></div>
+    <div><p class="text-sm text-white/60">Visibility ⓘ</p><p id="visibility" class="font-semibold text-lg">-- km</p></div>
+    <div><p class="text-sm text-white/60">Pressure ⓘ</p><p id="pressure" class="font-semibold text-lg">-- mb</p></div>
+    <div><p class="text-sm text-white/60">Dew point ⓘ</p><p id="dew" class="font-semibold text-lg">--°</p></div>
+  </div>
+
+  <!-- TABS: Hourly / 5 Day -->
+  <div class="flex gap-2 mb-3 border-b border-white/20">
+    <button id="hourlyTab" class="px-4 py-2 border-b-2 border-white font-semibold">Hourly</button>
+    <button id="dailyTab" class="px-4 py-2 text-white/60">5 Day</button>
+  </div>
+
+  <!-- Hourly Forecast -->
+  <div id="hourlyContainer" class="flex gap-3 overflow-x-auto pb-2"></div>
+
+  <!-- 5 Day Forecast -->
+  <div id="dailyContainer" class="hidden space-y-2"></div>
+
+</div>
+
+<script>
+const API_KEY = "4ca8b5cab2d64f1db32125038261908";
+const CITY = "Lagos,NG"; // Just change this to change city
+
+// Set current time
+document.getElementById('time').innerText = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+// Tab switching
+document.getElementById('hourlyTab').onclick = () => {
+  document.getElementById('hourlyContainer').classList.remove('hidden');
+  document.getElementById('dailyContainer').classList.add('hidden');
+  document.getElementById('hourlyTab').classList.add('border-b-2','border-white','font-semibold');
+  document.getElementById('dailyTab').classList.remove('border-b-2','border-white','font-semibold');
+}
+document.getElementById('dailyTab').onclick = () => {
+  document.getElementById('dailyContainer').classList.remove('hidden');
+  document.getElementById('hourlyContainer').classList.add('hidden');
+  document.getElementById('dailyTab').classList.add('border-b-2','border-white','font-semibold');
+  document.getElementById('hourlyTab').classList.remove('border-b-2','border-white','font-semibold');
+}
+
+async function getWeather() {
+  try {
+    // 1. CURRENT WEATHER
+    const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${CITY}&appid=${API_KEY}&units=metric`);
+    const data = await res.json();
+
+    document.getElementById('temp').innerText = `${Math.round(data.main.temp)}°C`;
+    document.getElementById('description').innerText = data.weather[0].description;
+    document.getElementById('feels').innerText = `${Math.round(data.main.feels_like)}°`;
+    document.getElementById('weatherIcon').src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@4x.png`;
+    document.getElementById('summary').innerText = `Expect ${data.weather[0].description}. The high will be ${Math.round(data.main.temp_max)}°.`;
+    document.getElementById('wind').innerHTML = `${Math.round(data.wind.speed * 3.6)} km/h ➚`;
+    document.getElementById('humidity').innerText = `${data.main.humidity}%`;
+    document.getElementById('visibility').innerText = `${(data.visibility / 1000).toFixed(0)} km`;
+    document.getElementById('pressure').innerText = `${data.main.pressure} mb`;
+    const dew = data.main.temp - ((100 - data.main.humidity)/5);
+    document.getElementById('dew').innerText = `${Math.round(dew)}°`;
+
+    // 2. 5-DAY / 3-HOUR FORECAST
+    const forecastRes = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${CITY}&appid=${API_KEY}&units=metric`);
+    const forecastData = await forecastRes.json();
+
+    displayHourly(forecastData);
+    displayDaily(forecastData);
+
+  } catch(err) {
+    document.getElementById('summary').innerText = "Failed to load weather data";
+  }
+}
+
+function displayHourly(data) {
+  const hourlyDiv = document.getElementById('hourlyContainer');
+  hourlyDiv.innerHTML = "";
+  data.list.slice(0,8).forEach(hour => {
+    const time = new Date(hour.dt_txt).getHours();
+    const rainChance = hour.pop? Math.round(hour.pop * 100) : 0;
+    hourlyDiv.innerHTML += `
+      <div class="min-w-[80px] bg-white/10 p-3 rounded-xl text-center">
+        <p class="text-sm">${time}:00</p>
+        <img src="https://openweathermap.org/img/wn/${hour.weather[0].icon}.png" class="mx-auto w-12 h-12">
+        <p class="text-lg font-bold">${Math.round(hour.main.temp)}°</p>
+        <p class="text-xs text-blue-300">${rainChance}% 🌧️</p>
+      </div>
+    `;
+  });
+}
+
+function displayDaily(data) {
+  const dailyDiv = document.getElementById('dailyContainer');
+  dailyDiv.innerHTML = "";
+  for(let i = 0; i < data.list.length; i += 8) {
+    const day = data.list[i];
+    const dayName = new Date(day.dt_txt).toLocaleDateString('en', {weekday: 'short'});
+    dailyDiv.innerHTML += `
+      <div class="flex justify-between items-center bg-white/10 p-3 rounded-xl">
+        <p class="font-semibold w-16">${dayName}</p>
+        <img src="https://openweathermap.org/img/wn/${day.weather[0].icon}.png" class="w-10 h-10">
+        <p class="text-sm capitalize">${day.weather[0].description}</p>
+        <p class="font-bold">${Math.round(day.main.temp)}°</p>
+      </div>
+    `;
+  }
+}
+
+getWeather();
+</script>
+
+</body>
+</html>

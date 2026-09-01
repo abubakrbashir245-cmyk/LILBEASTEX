@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humidity Card</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#0a1120] min-h-screen flex items-center justify-center p-4 text-white font-sans">
+
+<div class="w-full max-w-md bg-[#131e36] rounded-2xl p-6 shadow-2xl">
+  
+  <!-- Title -->
+  <h2 class="text-xl font-semibold mb-4">Humidity</h2>
+
+  <!-- Main Row: Bars + Values -->
+  <div class="flex items-start justify-between mb-4">
+    
+    <!-- 7 Humidity Bars -->
+    <div id="humidityBars" class="flex items-end gap-2 h-24">
+      <!-- JS will fill this -->
+    </div>
+
+    <!-- Values -->
+    <div class="text-right">
+      <p id="humidityValue" class="text-5xl font-bold">77<span class="text-2xl">%</span></p>
+      <p class="text-white/70 text-sm mb-4">Relative Humidity</p>
+      
+      <p id="dewValue" class="text-3xl font-bold">24<span class="text-xl">°</span></p>
+      <p class="text-white/70 text-sm">Dew point</p>
+    </div>
+  </div>
+
+  <!-- Status Text -->
+  <p id="humidityStatus" class="text-lg font-semibold flex items-center gap-2 mb-1">
+    Very humid 😮‍💨
+  </p>
+  <p id="humidityDesc" class="text-white/70 text-sm">
+    Steady at 85%. Extremely humid conditions expected in the evening.
+  </p>
+
+</div>
+
+<script>
+const API_KEY = "4ca8b5cab2d64f1db32125038261908";
+const CITY = "Lagos,NG";
+
+// Get real data
+async function getHumidity() {
+  try {
+    const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${CITY}&appid=${API_KEY}&units=metric`);
+    const data = await res.json();
+    
+    const humidity = data.main.humidity; // e.g 77
+    const temp = data.main.temp; // e.g 28
+    
+    // Approx Dew point formula
+    const dew = Math.round(temp - ((100 - humidity)/5));
+    
+    updateCard(humidity, dew);
+    
+  } catch(err) {
+    console.log("API not active yet, using demo data");
+    updateCard(77, 24); // Demo data like your screenshot
+  }
+}
+
+function updateCard(humidity, dew) {
+  // Update numbers
+  document.getElementById('humidityValue').innerHTML = `${humidity}<span class="text-2xl">%</span>`;
+  document.getElementById('dewValue').innerHTML = `${dew}<span class="text-xl">°</span>`;
+  
+  // Create 7 bars
+  const barsDiv = document.getElementById('humidityBars');
+  barsDiv.innerHTML = "";
+  const fillCount = Math.round(humidity / 100 * 7); // How many bars to fill
+  
+  for(let i = 0; i < 7; i++) {
+    const opacity = i < fillCount ? 'opacity-100' : 'opacity-20';
+    barsDiv.innerHTML += `<div class="w-3 h-20 bg-cyan-300 rounded-full ${opacity}"></div>`;
+  }
+  
+  // Status text
+  let status = "", emoji = "😮‍💨", desc = "";
+  if(humidity >= 80) { status = "Very humid"; desc = `Steady at ${humidity}%. Extremely humid conditions expected in the evening.` }
+  else if(humidity >= 60) { status = "Humid"; emoji = "😓"; desc = `Humidity at ${humidity}%. Muggy conditions.` }
+  else if(humidity >= 40) { status = "Comfortable"; emoji = "😊"; desc = `Humidity at ${humidity}%. Comfortable conditions.` }
+  else { status = "Dry"; emoji = "😮"; desc = `Humidity at ${humidity}%. Dry conditions.` }
+  
+  document.getElementById('humidityStatus').innerHTML = `${status} ${emoji}`;
+  document.getElementById('humidityDesc').innerText = desc;
+}
+
+getHumidity();
+</script>
+
+</body>
+</html>
